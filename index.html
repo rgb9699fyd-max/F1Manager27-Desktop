@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#080b11" />
+  <title>F1 Teamchef – Pitwall Commander (Querformat)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #080b11;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f18;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #293548;
+      border-radius: 4px;
+    }
+
+    .start-light {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1a202c;
+      border: 2px solid #334155;
+      transition: all 0.08s ease;
+    }
+    .start-light.lit {
+      background: #ef4444;
+      border-color: #fca5a5;
+      box-shadow: 0 0 14px #ef4444, 0 0 26px rgba(239, 68, 68, 0.72);
+    }
+    .start-light.go {
+      background: #10b981;
+      border-color: #6ee7b7;
+      box-shadow: 0 0 14px #10b981;
+    }
+
+    .tap-btn {
+      transition: transform 0.09s ease, background-color 0.14s ease, border-color 0.14s ease;
+    }
+    .tap-btn:active {
+      transform: scale(0.97);
+    }
+
+    @keyframes pulseFlag {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+    .animate-flag {
+      animation: pulseFlag 1.05s infinite;
+    }
+
+    .hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+  </style>
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="manifest" href="./site.webmanifest" />
+</head>
+<body class="flex flex-col w-full h-[100dvh] overflow-hidden bg-[#080b11] text-slate-200">
+
+  <!-- System-Diagnosebanner -->
+  <div id="error-banner" class="hidden fixed top-0 left-0 right-0 z-[9999] bg-red-600 text-white text-xs font-mono px-3 py-1.5 shadow-lg"></div>
+
+  <!-- 1. OBERE KOMMANDOLEISTE (QUERFORMAT) -->
+  <header class="shrink-0 bg-[#0d121d] border-b border-slate-800/90 px-3.5 pt-[max(0.35rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-3 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span id="header-team-bar" class="w-1.5 h-7 bg-[#e10600] rounded-sm shrink-0"></span>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span id="hud-lap" class="text-sm font-black font-mono-num text-white">RD 1/46</span>
+          <span class="text-slate-600">•</span>
+          <span id="hud-time" class="text-xs font-bold font-mono-num text-slate-400">00:00</span>
+          <span id="hud-mode-tag" class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-slate-800 text-slate-300">EINZEL</span>
+          <div id="flag-badge" class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            GRÜNE FLAGGE
+          </div>
+        </div>
+        <div class="text-[11px] font-bold text-slate-400 truncate">
+          <span id="hud-circuit-name" class="text-slate-200">Monza</span>
+          <span class="mx-1.5 text-slate-600">|</span>
+          <span id="hud-team-name">Ferrari</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-Runden-Wetterradar -->
+    <div class="hidden lg:flex items-center gap-2.5 bg-[#121927] border border-slate-800/90 rounded-xl px-3 py-1.5 text-xs min-w-0">
+      <span id="weather-icon" class="text-base leading-none shrink-0">☀️</span>
+      <div class="truncate">
+        <span id="weather-label" class="font-extrabold text-white">Trocken</span>
+        <span class="text-slate-500 mx-1.5">•</span>
+        <span id="weather-radar" class="text-sky-300 font-semibold">Radar: Stabil trocken (5 Rd.)</span>
+      </div>
+      <span id="hud-wetness" class="font-mono-num font-bold text-sky-400 shrink-0">0% Nässe</span>
+      <span id="hud-drs" class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-extrabold shrink-0">DRS AUS</span>
+    </div>
+
+    <!-- Steuerung -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="champ-btn" type="button" onclick="openChampionshipModal()" class="tap-btn px-2.5 py-1.5 rounded-lg bg-[#141b29] border border-amber-500/40 text-xs font-extrabold text-amber-300">
+        🏆 WM-Tabelle
+      </button>
+      <button id="menu-btn" type="button" onclick="openHubModal()" class="tap-btn px-2.5 py-1.5 rounded-lg bg-[#141b29] border border-slate-700 text-xs font-extrabold text-slate-200">
+        ☰ Startmenü
+      </button>
+      <button id="sound-btn" type="button" onclick="toggleAudio()" class="tap-btn px-2 py-1.5 rounded-lg bg-[#141b29] border border-slate-800 text-xs text-slate-300" title="Boxenfunk-Ton">
+        🔊
+      </button>
+      <div class="flex items-center bg-[#141b29] border border-slate-800 rounded-lg p-0.5 text-xs font-extrabold font-mono-num">
+        <button type="button" data-speed="0" class="speed-btn px-2 py-1 rounded-md text-slate-400">❚❚</button>
+        <button type="button" data-speed="1" class="speed-btn px-2 py-1 rounded-md bg-red-600 text-white">1x</button>
+        <button type="button" data-speed="2" class="speed-btn px-2 py-1 rounded-md text-slate-400">2x</button>
+        <button type="button" data-speed="4" class="speed-btn px-2 py-1 rounded-md text-slate-400">4x</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. DREISPALTIGER ARBEITSBEREICH (QUERFORMAT) -->
+  <div class="flex-1 min-h-0 grid grid-cols-12 gap-2.5 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] overflow-hidden">
+
+    <!-- LINKE SPALTE: ZEITNAHME (22 FAHRER) -->
+    <aside class="col-span-3 bg-[#0d121d] border border-slate-800/90 rounded-2xl flex flex-col min-h-0 overflow-hidden">
+      <div class="shrink-0 px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+        <span class="text-[11px] font-black uppercase tracking-wider text-white">Zeitnahme (22)</span>
+        <span id="tower-fastest-lap" class="text-[10px] font-mono-num font-bold text-purple-400 truncate max-w-[115px]">SR: —</span>
+      </div>
+      <div id="landscape-timing-list" class="flex-1 overflow-y-auto divide-y divide-slate-800/70 text-[11px]"></div>
+    </aside>
+
+    <!-- MITTLERE SPALTE: LIVE-RENNSTRECKE -->
+    <main id="canvas-wrapper" class="relative col-span-5 bg-[#080b11] border border-slate-800/90 rounded-2xl overflow-hidden flex flex-col min-h-0">
+      <canvas id="trackCanvas" class="block w-full h-full"></canvas>
+
+      <!-- Kamera-Auswahl -->
+      <div class="absolute top-2.5 left-2.5 flex items-center bg-[#0d121d]/90 backdrop-blur border border-slate-800 rounded-xl p-0.5 text-[11px] font-extrabold shadow-lg">
+        <button type="button" data-cam="ALL" class="cam-btn px-2.5 py-1 rounded-lg bg-slate-700 text-white">Gesamt</button>
+        <button type="button" data-cam="BOTH" class="cam-btn px-2.5 py-1 rounded-lg text-slate-400">Beide</button>
+        <button type="button" id="cam-btn-D1" data-cam="D1" class="cam-btn px-2.5 py-1 rounded-lg text-slate-400">#16 LEC</button>
+        <button type="button" id="cam-btn-D2" data-cam="D2" class="cam-btn px-2.5 py-1 rounded-lg text-slate-400">#44 HAM</button>
+      </div>
+
+      <!-- Kompakte Wetteranzeige für schmaleres Querformat -->
+      <div class="lg:hidden absolute top-2.5 right-2.5 bg-[#0d121d]/90 backdrop-blur border border-slate-800 rounded-xl px-2.5 py-1 text-[10px] font-mono-num font-bold text-sky-300">
+        <span id="compact-weather-pill">☀️ 0%</span>
+      </div>
+
+      <!-- Boxenfunk-Banner -->
+      <div id="radio-banner" class="absolute bottom-2.5 left-2.5 right-2.5 bg-[#0d121d]/92 backdrop-blur border border-slate-700/80 rounded-xl px-3 py-2 flex items-center gap-2 text-xs shadow-lg pointer-events-none">
+        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping shrink-0"></span>
+        <span id="radio-sender" class="font-extrabold text-red-400 uppercase shrink-0">Boxenfunk:</span>
+        <span id="radio-text" class="text-slate-200 truncate">Kommandostand bereit. Wähle Strecke, Team und Startreifen.</span>
+      </div>
+    </main>
+
+    <!-- RECHTE SPALTE: DOPPEL-STRATEGIE-DECK -->
+    <section class="col-span-4 bg-[#0d121d] border border-slate-800/90 rounded-2xl p-2.5 flex flex-col gap-2 min-h-0 overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-black uppercase tracking-wider text-white">Doppel-Strategie-Deck</span>
+          <span id="compound-rule-badge" class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            2-Mischungen-Regel
+          </span>
+        </div>
+        <span id="deck-weather-hint" class="text-[10px] font-mono-num text-sky-300 font-bold">☀️ 0%</span>
+      </div>
+
+      <!-- Double-Stack-Warnung -->
+      <div id="double-stack-warn" class="hidden shrink-0 bg-amber-500/20 border border-amber-400 rounded-xl px-3 py-1.5 text-[11px] font-bold text-amber-300">
+        ⚠️ DOUBLE-STACK-WARNUNG: Beide Autos &lt; 4,0 s Abstand (+3,5 s Crew-Wartezeit).
+      </div>
+
+      <!-- Fahrer 1 -->
+      <div id="deck-card-D1" class="bg-[#131a29] border border-slate-800 rounded-xl p-2.5 flex flex-col gap-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="pos-D1" class="px-1.5 py-0.5 rounded bg-red-600 text-white font-mono-num font-black text-[11px]">P2</span>
+            <span id="name-D1" class="text-xs font-black text-white truncate">#16 Charles Leclerc</span>
+            <span id="gap-D1" class="text-[10px] font-mono-num text-slate-400">+0,3 s</span>
+          </div>
+          <div class="flex items-center gap-1.5 font-mono-num text-[11px] shrink-0">
+            <span id="ers-D1" class="text-amber-400 font-bold">⚡100%</span>
+            <span id="wear-D1" class="text-emerald-400 font-extrabold">100%</span>
+            <span id="tire-badge-D1" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black bg-red-500 text-white">S</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono-num">
+          <span id="last-D1">Rd.: —</span>
+          <span id="advice-D1" class="text-slate-400 font-semibold">Im Fenster</span>
+          <span id="rejoin-D1" class="text-sky-400 font-bold">Rückkehr: P—</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" onclick="setDriverPace('D1',0)" data-slot="D1" data-pace="0" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Schonen</button>
+          <button type="button" onclick="setDriverPace('D1',1)" data-slot="D1" data-pace="1" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-slate-700 border border-slate-500 text-white">Neutral</button>
+          <button type="button" onclick="setDriverPace('D1',2)" data-slot="D1" data-pace="2" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Push</button>
+          <button type="button" onclick="setDriverPace('D1',3)" data-slot="D1" data-pace="3" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Attacke</button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" onclick="setDriverErs('D1',0)" data-slot="D1" data-ers="0" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Ernten</button>
+          <button type="button" onclick="setDriverErs('D1',1)" data-slot="D1" data-ers="1" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-slate-700 border border-slate-500 text-white">Neutral</button>
+          <button type="button" onclick="setDriverErs('D1',2)" data-slot="D1" data-ers="2" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Überholen</button>
+          <button type="button" onclick="setDriverErs('D1',3)" data-slot="D1" data-ers="3" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Hotlap</button>
+        </div>
+
+        <div class="flex items-center gap-1 pt-0.5">
+          <button type="button" onclick="setDriverNextTire('D1','S')" data-slot="D1" data-ntire="S" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-red-500/50 bg-red-500/15 text-red-400">S</button>
+          <button type="button" onclick="setDriverNextTire('D1','M')" data-slot="D1" data-ntire="M" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-amber-500/50 bg-amber-500/15 text-amber-300">M</button>
+          <button type="button" onclick="setDriverNextTire('D1','H')" data-slot="D1" data-ntire="H" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-slate-500/50 bg-slate-500/15 text-slate-200">H</button>
+          <button type="button" onclick="setDriverNextTire('D1','I')" data-slot="D1" data-ntire="I" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-emerald-500/50 bg-emerald-500/15 text-emerald-400">I</button>
+          <button type="button" onclick="setDriverNextTire('D1','W')" data-slot="D1" data-ntire="W" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-sky-500/50 bg-sky-500/15 text-sky-400">W</button>
+          <button type="button" id="pit-btn-D1" onclick="toggleDriverPitCall('D1')" class="tap-btn flex-1 h-7 rounded-lg bg-amber-500 text-slate-950 font-black text-[10px] uppercase">BOX F1</button>
+        </div>
+      </div>
+
+      <!-- Fahrer 2 -->
+      <div id="deck-card-D2" class="bg-[#131a29] border border-slate-800 rounded-xl p-2.5 flex flex-col gap-1.5 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="pos-D2" class="px-1.5 py-0.5 rounded bg-slate-700 text-white font-mono-num font-black text-[11px]">P4</span>
+            <span id="name-D2" class="text-xs font-black text-white truncate">#44 Lewis Hamilton</span>
+            <span id="gap-D2" class="text-[10px] font-mono-num text-slate-400">+0,8 s</span>
+          </div>
+          <div class="flex items-center gap-1.5 font-mono-num text-[11px] shrink-0">
+            <span id="ers-D2" class="text-amber-400 font-bold">⚡100%</span>
+            <span id="wear-D2" class="text-emerald-400 font-extrabold">100%</span>
+            <span id="tire-badge-D2" class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black bg-amber-400 text-slate-950">M</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono-num">
+          <span id="last-D2">Rd.: —</span>
+          <span id="advice-D2" class="text-slate-400 font-semibold">Im Fenster</span>
+          <span id="rejoin-D2" class="text-sky-400 font-bold">Rückkehr: P—</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" onclick="setDriverPace('D2',0)" data-slot="D2" data-pace="0" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Schonen</button>
+          <button type="button" onclick="setDriverPace('D2',1)" data-slot="D2" data-pace="1" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-slate-700 border border-slate-500 text-white">Neutral</button>
+          <button type="button" onclick="setDriverPace('D2',2)" data-slot="D2" data-pace="2" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Push</button>
+          <button type="button" onclick="setDriverPace('D2',3)" data-slot="D2" data-pace="3" class="pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Attacke</button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1">
+          <button type="button" onclick="setDriverErs('D2',0)" data-slot="D2" data-ers="0" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Ernten</button>
+          <button type="button" onclick="setDriverErs('D2',1)" data-slot="D2" data-ers="1" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-slate-700 border border-slate-500 text-white">Neutral</button>
+          <button type="button" onclick="setDriverErs('D2',2)" data-slot="D2" data-ers="2" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Überholen</button>
+          <button type="button" onclick="setDriverErs('D2',3)" data-slot="D2" data-ers="3" class="ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400">Hotlap</button>
+        </div>
+
+        <div class="flex items-center gap-1 pt-0.5">
+          <button type="button" onclick="setDriverNextTire('D2','S')" data-slot="D2" data-ntire="S" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-red-500/50 bg-red-500/15 text-red-400">S</button>
+          <button type="button" onclick="setDriverNextTire('D2','M')" data-slot="D2" data-ntire="M" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-amber-500/50 bg-amber-500/15 text-amber-300">M</button>
+          <button type="button" onclick="setDriverNextTire('D2','H')" data-slot="D2" data-ntire="H" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-slate-500/50 bg-slate-500/15 text-slate-200">H</button>
+          <button type="button" onclick="setDriverNextTire('D2','I')" data-slot="D2" data-ntire="I" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-emerald-500/50 bg-emerald-500/15 text-emerald-400">I</button>
+          <button type="button" onclick="setDriverNextTire('D2','W')" data-slot="D2" data-ntire="W" class="ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-sky-500/50 bg-sky-500/15 text-sky-400">W</button>
+          <button type="button" id="pit-btn-D2" onclick="toggleDriverPitCall('D2')" class="tap-btn flex-1 h-7 rounded-lg bg-amber-500 text-slate-950 font-black text-[10px] uppercase">BOX F2</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 3. GETEILTES STARTMENÜ-OVERLAY (QUERFORMAT) -->
+  <div id="start-overlay" class="fixed inset-0 z-40 bg-[#070a10]/96 backdrop-blur-xl flex flex-col overflow-hidden pt-[max(0.25rem,env(safe-area-inset-top))]">
+    <div class="shrink-0 px-5 py-3 flex items-center justify-between border-b border-slate-800/80">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="home-team-stripe" class="w-1.5 h-9 rounded-full bg-[#e10600] shrink-0"></span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-black uppercase tracking-widest text-red-500">Pitwall OS • Querformat</span>
+            <span id="home-season-badge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-bold">2027 • EINZEL</span>
+          </div>
+          <h1 class="text-lg font-black text-white leading-tight truncate">F1 Teamchef – Kommandostand</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="toggleAudio()" class="tap-btn px-3 py-1.5 rounded-xl bg-[#141b29] border border-slate-800 text-xs text-slate-200">🔊 Ton</button>
+        <button type="button" onclick="openChampionshipModal()" class="tap-btn px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-black">🏆 WM-Tabelle</button>
+      </div>
+    </div>
+
+    <div class="flex-1 min-h-0 grid grid-cols-12 gap-4 p-4 overflow-hidden">
+      <!-- Linke Seite: Briefing, Modus, Wetter, Startreifen -->
+      <div class="col-span-5 flex flex-col gap-3 min-h-0 overflow-y-auto pr-1">
+        <div class="rounded-2xl p-4 border border-slate-700/80 bg-gradient-to-br from-[#192236] via-[#111827] to-[#0b0f18] shadow-xl">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Nächster Grand Prix</div>
+              <div id="home-hero-circuit" class="text-2xl font-black text-white leading-tight">Monza</div>
+              <div id="home-hero-gp" class="text-xs text-slate-400">Großer Preis von Italien</div>
+            </div>
+            <div class="text-right font-mono-num shrink-0">
+              <div id="briefing-laps" class="text-base font-black text-white">46 Rd.</div>
+              <div id="briefing-rain-prob" class="text-[11px] text-emerald-400 font-bold">Garantiert trocken</div>
+            </div>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="home-hero-team-dot" class="w-3 h-3 rounded-full bg-red-600 shrink-0"></span>
+              <span id="home-hero-team-name" class="font-extrabold text-white truncate">Ferrari</span>
+              <span class="text-slate-500">•</span>
+              <span id="home-hero-drivers" class="text-slate-300 truncate">LEC / HAM</span>
+            </div>
+            <span id="home-hero-mode-pill" class="px-2.5 py-0.5 rounded-full bg-red-600/20 text-red-300 border border-red-500/40 text-[10px] font-black uppercase shrink-0">Einzelrennen</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="mode-btn-single" onclick="setGameMode('single')" class="tap-btn rounded-2xl p-3 border-2 border-red-500 bg-[#161f30] text-left">
+            <div class="text-xs font-black text-white">Einzelrennen</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Freies Setup &amp; GP</div>
+          </button>
+          <button type="button" id="mode-btn-champ" onclick="setGameMode('championship')" class="tap-btn rounded-2xl p-3 border border-slate-800 bg-[#101623] text-left">
+            <div class="text-xs font-black text-amber-300">🏆 Meisterschaft</div>
+            <div id="home-champ-sub" class="text-[11px] text-slate-400 mt-0.5">Lauf 1/5 • Getrennt</div>
+          </button>
+        </div>
+
+        <div id="champ-briefing-box" class="hidden bg-amber-500/10 border border-amber-500/35 rounded-2xl p-3 text-xs">
+          <div class="flex items-center justify-between font-bold text-amber-300">
+            <span id="champ-progress-label">WM-Lauf 1/5 • Getrennter Speicher</span>
+            <button type="button" onclick="openChampionshipModal()" class="underline text-amber-200">Tabelle</button>
+          </div>
+          <div id="champ-calendar-pills" class="flex flex-wrap gap-1.5 mt-2"></div>
+        </div>
+
+        <div class="bg-[#101623] border border-slate-800 rounded-2xl p-3">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">Wetter-Modus</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-wmode="DRY_ONLY" onclick="setWeatherMode('DRY_ONLY')" class="wmode-btn tap-btn py-2 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-emerald-300 text-[11px] font-black text-center">
+              ☀️ Trocken
+            </button>
+            <button type="button" data-wmode="DYNAMIC" onclick="setWeatherMode('DYNAMIC')" class="wmode-btn tap-btn py-2 px-2 rounded-xl border border-slate-800 bg-[#0b0f18] text-slate-300 text-[11px] font-black text-center">
+              ⛅ Dynamisch
+            </button>
+            <button type="button" data-wmode="RAIN_RISK" onclick="setWeatherMode('RAIN_RISK')" class="wmode-btn tap-btn py-2 px-2 rounded-xl border border-slate-800 bg-[#0b0f18] text-slate-300 text-[11px] font-black text-center">
+              🌧️ Regen-Risiko
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#161f30] border border-slate-800 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-1">
+              <span id="start-label-D1" class="text-xs font-extrabold text-white truncate">#16 Leclerc</span>
+              <span class="text-[10px] font-mono-num font-bold text-amber-400">F1</span>
+            </div>
+            <select id="start-tire-D1" class="w-full bg-[#0b0f18] border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white">
+              <option value="S">Soft (S)</option>
+              <option value="M" selected>Medium (M)</option>
+              <option value="H">Hard (H)</option>
+            </select>
+          </div>
+          <div class="bg-[#161f30] border border-slate-800 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-1">
+              <span id="start-label-D2" class="text-xs font-extrabold text-white truncate">#44 Hamilton</span>
+              <span class="text-[10px] font-mono-num font-bold text-amber-400">F2</span>
+            </div>
+            <select id="start-tire-D2" class="w-full bg-[#0b0f18] border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-bold text-white">
+              <option value="S">Soft (S)</option>
+              <option value="M">Medium (M)</option>
+              <option value="H" selected>Hard (H)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rechte Seite: 5 Strecken & 11 Teams (Saison 2027) -->
+      <div class="col-span-7 flex flex-col gap-3 min-h-0 overflow-y-auto pl-1">
+        <div class="bg-[#101623] border border-slate-800 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Strecke wählen (5 Grand Prix)</span>
+            <select id="select-circuit" onchange="onCircuitChanged()" class="bg-[#0b0f18] border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white">
+              <option value="monza">🇮🇹 Monza (46 Rd.)</option>
+              <option value="spa">🇧🇪 Spa-Francorchamps (44 Rd.)</option>
+              <option value="silverstone">🇬🇧 Silverstone (52 Rd.)</option>
+              <option value="suzuka">🇯🇵 Suzuka (53 Rd.)</option>
+              <option value="interlagos">🇧🇷 Interlagos (58 Rd.)</option>
+            </select>
+          </div>
+          <div id="circuit-cards-grid" class="grid grid-cols-5 gap-2"></div>
+        </div>
+
+        <div class="bg-[#101623] border border-slate-800 rounded-2xl p-3.5 flex-1 min-h-0 flex flex-col">
+          <div class="flex items-center justify-between mb-2 shrink-0">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Team wählen (11 Teams • 2027)</span>
+            <select id="select-team" onchange="onTeamChanged()" class="bg-[#0b0f18] border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white"></select>
+          </div>
+          <div id="team-cards-grid" class="grid grid-cols-2 gap-2 overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fixe Startleiste unten -->
+    <div class="shrink-0 px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-[#0d121d] border-t border-slate-800/90 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 px-4 py-1.5 bg-[#080b11] rounded-xl border border-slate-800">
+        <div id="light-1" class="start-light"></div>
+        <div id="light-2" class="start-light"></div>
+        <div id="light-3" class="start-light"></div>
+        <div id="light-4" class="start-light"></div>
+        <div id="light-5" class="start-light"></div>
+      </div>
+      <button type="button" id="start-race-btn" class="tap-btn flex-1 max-w-md py-3 px-5 rounded-2xl bg-red-600 active:bg-red-700 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-red-600/30">
+        RENNEN STARTEN
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. WM-TABELLE (GETRENNTER SPEICHER) -->
+  <div id="champ-modal" class="hidden fixed inset-0 z-50 bg-[#070a10]/92 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-[#101623] border border-amber-500/40 rounded-2xl max-w-2xl w-full p-4 shadow-2xl max-h-[88dvh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Getrennter WM-Speicher (Querformat)</div>
+          <h2 class="text-lg font-black text-white">Fahrer- &amp; Konstrukteurs-WM</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="resetChampionship()" class="tap-btn px-3 py-1.5 rounded-lg bg-red-950/70 border border-red-500/40 text-red-300 text-xs font-extrabold">WM zurücksetzen</button>
+          <button type="button" onclick="closeChampionshipModal()" class="tap-btn px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-extrabold">✕</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-3 bg-[#080b11] p-1 rounded-xl border border-slate-800">
+        <button type="button" id="wm-tab-drivers" onclick="switchWmTab('drivers')" class="tap-btn py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950">Fahrer-WM</button>
+        <button type="button" id="wm-tab-teams" onclick="switchWmTab('teams')" class="tap-btn py-1.5 rounded-lg text-xs font-black text-slate-400">Konstrukteure</button>
+      </div>
+      <div id="wm-standings-list" class="flex-1 overflow-y-auto divide-y divide-slate-800/70 text-xs bg-[#0b0f18] rounded-xl border border-slate-800"></div>
+    </div>
+  </div>
+
+  <!-- 5. RENNERGEBNIS & PODIUM -->
+  <div id="finish-overlay" class="hidden fixed inset-0 z-50 bg-[#070a10]/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-[#101622] border border-slate-700 rounded-2xl max-w-3xl w-full p-5 shadow-2xl max-h-[88dvh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3 gap-3">
+        <div class="min-w-0">
+          <div class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Zielflagge – Offizielles Ergebnis</div>
+          <h2 id="finish-race-title" class="text-xl font-black text-white truncate">Großer Preis von Italien</h2>
+        </div>
+        <div id="finish-actions" class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="openHubModalFromFinish()" class="tap-btn px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-black uppercase">NEUES RENNEN</button>
+        </div>
+      </div>
+      <div id="podium-summary" class="grid grid-cols-3 gap-3 mb-3"></div>
+      <div id="final-standings" class="flex-1 overflow-y-auto divide-y divide-slate-800 text-xs bg-[#0b0f18] rounded-xl border border-slate-800"></div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function (msg, url, lineNo) {
+      const banner = document.getElementById('error-banner');
+      if (banner) {
+        banner.textContent = 'SYSTEM-HINWEIS: ' + msg + ' (Zeile ' + lineNo + ')';
+        banner.classList.remove('hidden');
+      }
+      return false;
+    };
+
+    let audioEnabled = true;
+    let audioCtx = null;
+
+    function playRadioBeep(type = 'info') {
+      if (!audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        const now = audioCtx.currentTime;
+        if (type === 'alert') { osc.frequency.setValueAtTime(780, now); osc.frequency.setValueAtTime(980, now + 0.08); }
+        else if (type === 'pit') { osc.frequency.setValueAtTime(640, now); osc.frequency.setValueAtTime(860, now + 0.07); }
+        else { osc.frequency.setValueAtTime(580, now); }
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.19);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('sound-btn');
+      if (btn) btn.textContent = audioEnabled ? '🔊' : '🔇';
+    }
+
+    const BASE_LAP_SECONDS = 13.0;
+    const PIT_LANE_LOSS = 21.5;
+    const F1_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+    const CHAMP_STORAGE_KEY = 'f1_pitwall_championship_v2_2027_landscape_isolated';
+
+    const TEAMS_DATA = [
+      { id: 'ferrari',      name: 'Ferrari',          color: '#E80020', carPerf: 1.010, d1: { code: 'LEC', name: 'Charles Leclerc',   num: 16, skillMult: 1.007 }, d2: { code: 'HAM', name: 'Lewis Hamilton',    num: 44, skillMult: 1.006 } },
+      { id: 'mclaren',      name: 'McLaren',          color: '#FF8000', carPerf: 1.013, d1: { code: 'NOR', name: 'Lando Norris',      num: 4,  skillMult: 1.007 }, d2: { code: 'PIA', name: 'Oscar Piastri',     num: 81, skillMult: 1.005 } },
+      { id: 'redbull',      name: 'Red Bull Racing',  color: '#3671C6', carPerf: 1.012, d1: { code: 'VER', name: 'Max Verstappen',    num: 1,  skillMult: 1.010 }, d2: { code: 'HAD', name: 'Isack Hadjar',      num: 6,  skillMult: 1.000 } },
+      { id: 'mercedes',     name: 'Mercedes',         color: '#27F4D2', carPerf: 1.007, d1: { code: 'ANT', name: 'Kimi Antonelli',    num: 12, skillMult: 1.003 }, d2: { code: 'RUS', name: 'George Russell',    num: 63, skillMult: 1.006 } },
+      { id: 'astonmartin',  name: 'Aston Martin',     color: '#229971', carPerf: 0.997, d1: { code: 'ALO', name: 'Fernando Alonso',   num: 14, skillMult: 1.005 }, d2: { code: 'STR', name: 'Lance Stroll',      num: 18, skillMult: 0.994 } },
+      { id: 'alpine',       name: 'Alpine',           color: '#FF87BC', carPerf: 0.993, d1: { code: 'GAS', name: 'Pierre Gasly',      num: 10, skillMult: 1.001 }, d2: { code: 'COL', name: 'Franco Colapinto',  num: 43, skillMult: 0.998 } },
+      { id: 'haas',         name: 'Haas',             color: '#B6BABD', carPerf: 0.990, d1: { code: 'BEA', name: 'Oliver Bearman',    num: 87, skillMult: 1.000 }, d2: { code: 'CAM', name: 'Rafael Camara',     num: 9,  skillMult: 0.996 } },
+      { id: 'racingbulls',  name: 'Racing Bulls',     color: '#6692FF', carPerf: 0.992, d1: { code: 'LAW', name: 'Liam Lawson',       num: 30, skillMult: 1.000 }, d2: { code: 'LIN', name: 'Arvid Lindblad',    num: 41, skillMult: 0.998 } },
+      { id: 'williams',     name: 'Williams',         color: '#64C4FF', carPerf: 0.996, d1: { code: 'ALB', name: 'Alexander Albon',   num: 23, skillMult: 1.002 }, d2: { code: 'SAI', name: 'Carlos Sainz',      num: 55, skillMult: 1.005 } },
+      { id: 'audi',         name: 'Audi',             color: '#C0C0C0', carPerf: 0.994, d1: { code: 'HUL', name: 'Nico Hülkenberg',   num: 27, skillMult: 1.002 }, d2: { code: 'BOR', name: 'Gabriel Bortoleto', num: 5,  skillMult: 1.000 } },
+      { id: 'cadillac',     name: 'Cadillac',         color: '#D4AF37', carPerf: 0.986, d1: { code: 'BOT', name: 'Valtteri Bottas',   num: 77, skillMult: 0.999 }, d2: { code: 'PER', name: 'Sergio Perez',      num: 11, skillMult: 0.999 } }
+    ];
+
+    const CIRCUITS = {
+      monza: { id: 'monza', name: 'Monza', gpTitle: 'Großer Preis von Italien', laps: 46, rainProb: 0.20, drsZones: [{ start: 0.01, end: 0.14 }, { start: 0.55, end: 0.69 }], waypoints: [{ x: 260, y: 525 }, { x: 480, y: 525 }, { x: 720, y: 525 }, { x: 875, y: 515 }, { x: 935, y: 445 }, { x: 905, y: 365 }, { x: 825, y: 315 }, { x: 875, y: 235 }, { x: 915, y: 145 }, { x: 845, y: 82 }, { x: 675, y: 88 }, { x: 520, y: 115 }, { x: 375, y: 140 }, { x: 255, y: 110 }, { x: 145, y: 145 }, { x: 95, y: 235 }, { x: 165, y: 305 }, { x: 275, y: 325 }, { x: 215, y: 395 }, { x: 120, y: 435 }, { x: 145, y: 512 }], pitWaypoints: [{ x: 235, y: 525 }, { x: 310, y: 562 }, { x: 520, y: 562 }, { x: 710, y: 562 }, { x: 785, y: 525 }] },
+      spa: { id: 'spa', name: 'Spa-Francorchamps', gpTitle: 'Großer Preis von Belgien', laps: 44, rainProb: 0.65, drsZones: [{ start: 0.14, end: 0.28 }, { start: 0.62, end: 0.77 }], waypoints: [{ x: 180, y: 520 }, { x: 420, y: 520 }, { x: 550, y: 460 }, { x: 620, y: 340 }, { x: 780, y: 250 }, { x: 930, y: 190 }, { x: 880, y: 95 }, { x: 670, y: 85 }, { x: 520, y: 140 }, { x: 430, y: 240 }, { x: 320, y: 260 }, { x: 210, y: 180 }, { x: 115, y: 240 }, { x: 135, y: 375 }, { x: 110, y: 465 }], pitWaypoints: [{ x: 170, y: 520 }, { x: 250, y: 558 }, { x: 410, y: 558 }, { x: 510, y: 525 }] },
+      silverstone: { id: 'silverstone', name: 'Silverstone', gpTitle: 'Großer Preis von Großbritannien', laps: 52, rainProb: 0.40, drsZones: [{ start: 0.04, end: 0.18 }, { start: 0.48, end: 0.63 }], waypoints: [{ x: 230, y: 515 }, { x: 580, y: 515 }, { x: 860, y: 500 }, { x: 935, y: 400 }, { x: 855, y: 310 }, { x: 910, y: 190 }, { x: 780, y: 95 }, { x: 540, y: 90 }, { x: 360, y: 165 }, { x: 255, y: 120 }, { x: 130, y: 195 }, { x: 195, y: 310 }, { x: 115, y: 410 }, { x: 145, y: 500 }], pitWaypoints: [{ x: 220, y: 515 }, { x: 340, y: 555 }, { x: 560, y: 555 }, { x: 720, y: 515 }] },
+      suzuka: { id: 'suzuka', name: 'Suzuka', gpTitle: 'Großer Preis von Japan', laps: 53, rainProb: 0.35, drsZones: [{ start: 0.78, end: 0.94 }], waypoints: [{ x: 150, y: 515 }, { x: 420, y: 515 }, { x: 740, y: 515 }, { x: 920, y: 455 }, { x: 865, y: 360 }, { x: 650, y: 335 }, { x: 440, y: 270 }, { x: 620, y: 185 }, { x: 860, y: 165 }, { x: 910, y: 95 }, { x: 560, y: 85 }, { x: 230, y: 115 }, { x: 105, y: 225 }, { x: 165, y: 350 }, { x: 115, y: 450 }], pitWaypoints: [{ x: 165, y: 515 }, { x: 290, y: 555 }, { x: 510, y: 555 }, { x: 650, y: 515 }] },
+      interlagos: { id: 'interlagos', name: 'Interlagos', gpTitle: 'Großer Preis von Brasilien', laps: 58, rainProb: 0.50, drsZones: [{ start: 0.80, end: 0.97 }, { start: 0.25, end: 0.38 }], waypoints: [{ x: 200, y: 525 }, { x: 540, y: 525 }, { x: 865, y: 515 }, { x: 930, y: 410 }, { x: 820, y: 345 }, { x: 620, y: 355 }, { x: 540, y: 255 }, { x: 740, y: 190 }, { x: 880, y: 115 }, { x: 620, y: 85 }, { x: 310, y: 95 }, { x: 135, y: 175 }, { x: 195, y: 285 }, { x: 110, y: 390 }, { x: 135, y: 505 }], pitWaypoints: [{ x: 210, y: 525 }, { x: 340, y: 562 }, { x: 580, y: 562 }, { x: 730, y: 525 }] }
+    };
+
+    const CHAMPIONSHIP_CALENDAR = ['monza', 'spa', 'silverstone', 'suzuka', 'interlagos'];
+
+    const TIRE_SPECS = {
+      S: { name: 'Soft',   short: 'S', color: '#ef4444', text: '#ffffff', grip: 1.034, wearRate: 0.62, optTemp: 94, isDry: true },
+      M: { name: 'Medium', short: 'M', color: '#f59e0b', text: '#090c12', grip: 1.013, wearRate: 0.41, optTemp: 90, isDry: true },
+      H: { name: 'Hard',   short: 'H', color: '#f8fafc', text: '#090c12', grip: 0.995, wearRate: 0.27, optTemp: 86, isDry: true },
+      I: { name: 'Inter',  short: 'I', color: '#10b981', text: '#ffffff', grip: 0.978, wearRate: 0.40, optTemp: 75, isDry: false },
+      W: { name: 'Wet',    short: 'W', color: '#3b82f6', text: '#ffffff', grip: 0.952, wearRate: 0.35, optTemp: 65, isDry: false }
+    };
+
+    const PACE_MODES = [
+      { label: 'Schonen', paceMult: 0.985, wearMult: 0.70, tempDelta: -4, fuelDelta: -0.025 },
+      { label: 'Neutral', paceMult: 1.000, wearMult: 1.00, tempDelta:  0, fuelDelta:  0.000 },
+      { label: 'Push',    paceMult: 1.011, wearMult: 1.30, tempDelta: +5, fuelDelta: +0.022 },
+      { label: 'Attacke', paceMult: 1.020, wearMult: 1.65, tempDelta: +10, fuelDelta: +0.045 }
+    ];
+
+    const ERS_MODES = [
+      { label: 'Ernten',    paceBonus: -0.007, batteryDelta: +3.8 },
+      { label: 'Neutral',   paceBonus:  0.000, batteryDelta: +0.4 },
+      { label: 'Überholen', paceBonus: +0.012, batteryDelta: -4.2 },
+      { label: 'Hotlap',    paceBonus: +0.021, batteryDelta: -7.5 }
+    ];
+
+    function createFreshChampionship(teamId = 'ferrari') {
+      const driverPoints = {};
+      const teamPoints = {};
+      TEAMS_DATA.forEach(t => { teamPoints[t.id] = 0; driverPoints[t.d1.code] = 0; driverPoints[t.d2.code] = 0; });
+      return { teamId, roundIndex: 0, completedRaces: 0, driverPoints, teamPoints, history: [] };
+    }
+
+    function loadChampionshipState() {
+      try {
+        const raw = localStorage.getItem(CHAMP_STORAGE_KEY);
+        if (!raw) return createFreshChampionship('ferrari');
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.driverPoints || !parsed.teamPoints) return createFreshChampionship('ferrari');
+        return parsed;
+      } catch (e) { return createFreshChampionship('ferrari'); }
+    }
+
+    let champState = loadChampionshipState();
+    function saveChampionshipState() { try { localStorage.setItem(CHAMP_STORAGE_KEY, JSON.stringify(champState)); } catch (e) {} }
+
+    function resetChampionship() {
+      const activeTeam = state.selectedTeamId || champState.teamId || 'ferrari';
+      champState = createFreshChampionship(activeTeam);
+      saveChampionshipState();
+      if (state.gameMode === 'championship') {
+        state.selectedCircuitId = CHAMPIONSHIP_CALENDAR[0];
+        const selCirc = document.getElementById('select-circuit');
+        if (selCirc) selCirc.value = state.selectedCircuitId;
+        buildTrackSpline(); resizeCanvas();
+      }
+      renderChampionshipModal(); syncHubUI();
+      showRadioBanner('WM-Leitung', 'Die Meisterschaft im Querformat wurde zurückgesetzt.', 'info');
+    }
+
+    let trackSamples = [];
+    let pitSamples = [];
+    let totalTrackLength = 0;
+
+    function catmullRom(p0, p1, p2, p3, t) {
+      const t2 = t * t, t3 = t2 * t;
+      return {
+        x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+      };
+    }
+
+    function getCurrentCircuit() { return CIRCUITS[state.selectedCircuitId] || CIRCUITS.monza; }
+    function getCurrentTeam() { return TEAMS_DATA.find(t => t.id === state.selectedTeamId) || TEAMS_DATA[0]; }
+
+    function buildTrackSpline() {
+      const circuit = getCurrentCircuit();
+      const waypoints = circuit.waypoints;
+      const pitWaypoints = circuit.pitWaypoints;
+      trackSamples = [];
+      const n = waypoints.length, stepsPerSeg = 32, rawPoints = [];
+      for (let i = 0; i < n; i++) {
+        const p0 = waypoints[(i - 1 + n) % n], p1 = waypoints[i], p2 = waypoints[(i + 1) % n], p3 = waypoints[(i + 2) % n];
+        for (let s = 0; s < stepsPerSeg; s++) rawPoints.push(catmullRom(p0, p1, p2, p3, s / stepsPerSeg));
+      }
+      let cumDist = 0; const distances = [0];
+      for (let i = 1; i <= rawPoints.length; i++) {
+        const prev = rawPoints[i - 1], curr = rawPoints[i % rawPoints.length];
+        cumDist += Math.hypot(curr.x - prev.x, curr.y - prev.y);
+        distances.push(cumDist);
+      }
+      totalTrackLength = cumDist;
+      const totalSamples = 600;
+      for (let i = 0; i < totalSamples; i++) {
+        const targetD = (i / totalSamples) * totalTrackLength;
+        let idx = 0;
+        while (idx < distances.length - 2 && distances[idx + 1] < targetD) idx++;
+        const frac = (targetD - distances[idx]) / Math.max(0.0001, distances[idx + 1] - distances[idx]);
+        const pA = rawPoints[idx], pB = rawPoints[(idx + 1) % rawPoints.length];
+        const x = pA.x + (pB.x - pA.x) * frac, y = pA.y + (pB.y - pA.y) * frac;
+        const angle = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+        const pPrev = rawPoints[(idx - 2 + rawPoints.length) % rawPoints.length], pNext = rawPoints[(idx + 2) % rawPoints.length];
+        let diff = Math.abs(Math.atan2(pNext.y - pB.y, pNext.x - pB.x) - Math.atan2(pA.y - pPrev.y, pA.x - pPrev.x));
+        if (diff > Math.PI) diff = 2 * Math.PI - diff;
+        trackSamples.push({ x, y, angle, isCorner: diff > 0.14 });
+      }
+      pitSamples = [];
+      const pn = pitWaypoints.length;
+      for (let i = 0; i < pn - 1; i++) {
+        const p0 = pitWaypoints[Math.max(0, i - 1)], p1 = pitWaypoints[i], p2 = pitWaypoints[i + 1], p3 = pitWaypoints[Math.min(pn - 1, i + 2)];
+        for (let s = 0; s < 25; s++) pitSamples.push(catmullRom(p0, p1, p2, p3, s / 25));
+      }
+      pitSamples.push(pitWaypoints[pn - 1]);
+    }
+
+    function getTrackPointAtProgress(progress) {
+      if (!trackSamples.length) buildTrackSpline();
+      let frac = progress % 1; if (frac < 0) frac += 1;
+      const fIdx = frac * trackSamples.length;
+      const i0 = Math.floor(fIdx) % trackSamples.length, i1 = (i0 + 1) % trackSamples.length, t = fIdx - Math.floor(fIdx);
+      const s0 = trackSamples[i0], s1 = trackSamples[i1];
+      return { x: s0.x + (s1.x - s0.x) * t, y: s0.y + (s1.y - s0.y) * t, angle: s0.angle, isCorner: s0.isCorner };
+    }
+
+    function getPitPointAtRatio(ratio) {
+      if (!pitSamples.length) buildTrackSpline();
+      const clamped = Math.max(0, Math.min(1, ratio));
+      const fIdx = clamped * (pitSamples.length - 1);
+      const i0 = Math.floor(fIdx), i1 = Math.min(pitSamples.length - 1, i0 + 1), t = fIdx - i0;
+      return { x: pitSamples[i0].x + (pitSamples[i1].x - pitSamples[i0].x) * t, y: pitSamples[i0].y + (pitSamples[i1].y - pitSamples[i0].y) * t };
+    }
+
+    function isInDrsZone(progress) {
+      let frac = progress % 1; if (frac < 0) frac += 1;
+      return getCurrentCircuit().drsZones.some(z => frac >= z.start && frac <= z.end);
+    }
+
+    const state = {
+      gameMode: 'single', weatherMode: 'DRY_ONLY', selectedCircuitId: 'monza', selectedTeamId: 'ferrari',
+      phase: 'briefing', speed: 1, cameraFocus: 'ALL', raceTime: 0, lap: 1, flag: 'GREEN', flagTimer: 0,
+      drsEnabled: false, wetness: 0, targetWetness: 0, weatherState: 'DRY', nextWeatherCheck: 55, hadWetTrack: false,
+      cars: [], fastestLap: { code: null, time: Infinity }, lastFrameTime: 0, uiAccumulator: 0,
+      rainDrops: [], sprayParticles: [], wmTab: 'drivers', pointsAppliedForRace: false
+    };
+
+    function buildGridDrivers(playerTeamId) {
+      const allEntries = [];
+      TEAMS_DATA.forEach(team => {
+        const isPlayerTeam = team.id === playerTeamId;
+        allEntries.push({ ...team.d1, slot: isPlayerTeam ? 'D1' : null, teamId: team.id, team: team.name, color: team.color, carPerf: team.carPerf, isPlayer: isPlayerTeam });
+        allEntries.push({ ...team.d2, slot: isPlayerTeam ? 'D2' : null, teamId: team.id, team: team.name, color: team.color, carPerf: team.carPerf, isPlayer: isPlayerTeam });
+      });
+      allEntries.sort((a, b) => (b.carPerf * b.skillMult) - (a.carPerf * a.skillMult));
+      allEntries.forEach((entry, idx) => { entry.startPos = idx + 1; });
+      return allEntries;
+    }
+
+    function initCars(d1Tire = 'M', d2Tire = 'H') {
+      const grid = buildGridDrivers(state.selectedTeamId);
+      state.cars = grid.map((drv, idx) => {
+        let startTire = drv.slot === 'D1' ? d1Tire : drv.slot === 'D2' ? d2Tire : (drv.startPos <= 6 ? (idx % 2 === 0 ? 'S' : 'M') : drv.startPos <= 16 ? 'M' : 'H');
+        return {
+          ...drv, pos: drv.startPos, progress: -drv.startPos * 0.0048, tire: startTire, usedDryCompounds: new Set([startTire]),
+          tireWear: 100, tireTemp: 82, ers: 100, fuelDelta: 0.45, paceMode: 1, ersMode: 1, pitRequested: false,
+          nextTire: drv.slot === 'D1' ? (d1Tire === 'S' ? 'M' : 'H') : 'H',
+          inPit: false, pitTimer: 0, pitDuration: PIT_LANE_LOSS, pitEntryProgress: 0, pitVisualRatio: 0,
+          pitCooldown: 0, weatherSwitchCooldown: 0, stops: 0, lapStartTime: 0, lastLapTime: null, bestLapTime: Infinity,
+          currentLapCount: 1, drsActive: false, overtakeCooldown: 0, spinPenaltyTimer: 0, laneOffset: drv.startPos % 2 === 0 ? 3.2 : -3.2,
+          targetLaneOffset: 0, gapToLeader: (drv.startPos - 1) * 0.28, intervalAhead: drv.startPos === 1 ? 0 : 0.28,
+          finished: false, finishTime: null, postRacePenalty: 0
+        };
+      });
+    }
+
+    function populateTeamSelect() {
+      const sel = document.getElementById('select-team');
+      if (sel) {
+        sel.innerHTML = TEAMS_DATA.map(t => `<option value="${t.id}">${t.name} (${t.d1.code} / ${t.d2.code})</option>`).join('');
+        sel.value = state.selectedTeamId;
+      }
+      renderHomeCards();
+    }
+
+    function setWeatherMode(mode) {
+      state.weatherMode = mode;
+      document.querySelectorAll('.wmode-btn').forEach(btn => {
+        const active = btn.dataset.wmode === mode;
+        btn.className = active
+          ? 'wmode-btn tap-btn py-2 px-2 rounded-xl border-2 border-emerald-500 bg-emerald-500/15 text-emerald-300 text-[11px] font-black text-center'
+          : 'wmode-btn tap-btn py-2 px-2 rounded-xl border border-slate-800 bg-[#0b0f18] text-slate-300 text-[11px] font-black text-center';
+      });
+      syncHubUI();
+    }
+
+    function renderHomeCards() {
+      const circGrid = document.getElementById('circuit-cards-grid');
+      if (circGrid) {
+        const flags = { monza: '🇮🇹', spa: '🇧🇪', silverstone: '🇬🇧', suzuka: '🇯🇵', interlagos: '🇧🇷' };
+        circGrid.innerHTML = CHAMPIONSHIP_CALENDAR.map(cid => {
+          const c = CIRCUITS[cid], active = cid === state.selectedCircuitId;
+          return `<button type="button" onclick="selectCircuitCard('${cid}')" class="tap-btn rounded-xl p-2.5 border text-left ${active ? 'border-red-500 bg-red-600/20 text-white' : 'border-slate-800 bg-[#0b0f18] text-slate-400'}">
+            <div class="text-base leading-none">${flags[cid] || '🏁'}</div>
+            <div class="text-xs font-extrabold truncate mt-1">${c.name.split('-')[0]}</div>
+            <div class="text-[10px] font-mono-num text-slate-400">${c.laps} Rd.</div>
+          </button>`;
+        }).join('');
+      }
+      const teamGrid = document.getElementById('team-cards-grid');
+      if (teamGrid) {
+        teamGrid.innerHTML = TEAMS_DATA.map((t, idx) => {
+          const active = t.id === state.selectedTeamId;
+          const spanClass = (idx === TEAMS_DATA.length - 1 && TEAMS_DATA.length % 2 === 1) ? 'col-span-2' : '';
+          return `<button type="button" onclick="selectTeamCard('${t.id}')" class="tap-btn ${spanClass} rounded-xl p-2.5 border text-left flex items-center gap-2 ${active ? 'border-white bg-[#1a2438]' : 'border-slate-800 bg-[#0b0f18] opacity-85'}">
+            <span class="w-1.5 h-8 rounded-full shrink-0" style="background:${t.color}"></span>
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-white truncate">${t.name}</div>
+              <div class="text-[10px] text-slate-400 font-mono-num">#${t.d1.num} ${t.d1.code} · #${t.d2.num} ${t.d2.code}</div>
+            </div>
+          </button>`;
+        }).join('');
+      }
+    }
+
+    function selectCircuitCard(cid) { const sel = document.getElementById('select-circuit'); if (sel) sel.value = cid; onCircuitChanged(); }
+    function selectTeamCard(tid) { const sel = document.getElementById('select-team'); if (sel) sel.value = tid; onTeamChanged(); }
+
+    function setGameMode(mode) {
+      state.gameMode = mode;
+      const singleBtn = document.getElementById('mode-btn-single'), champBtn = document.getElementById('mode-btn-champ');
+      if (singleBtn && champBtn) {
+        singleBtn.className = mode === 'single' ? 'tap-btn rounded-2xl p-3 border-2 border-red-500 bg-[#161f30] text-left' : 'tap-btn rounded-2xl p-3 border border-slate-800 bg-[#101623] text-left';
+        champBtn.className = mode === 'championship' ? 'tap-btn rounded-2xl p-3 border-2 border-amber-500 bg-[#1b1912] text-left' : 'tap-btn rounded-2xl p-3 border border-slate-800 bg-[#101623] text-left';
+      }
+      if (mode === 'championship') {
+        state.selectedTeamId = champState.teamId || state.selectedTeamId;
+        state.selectedCircuitId = CHAMPIONSHIP_CALENDAR[Math.min(CHAMPIONSHIP_CALENDAR.length - 1, champState.roundIndex || 0)];
+        const selTeam = document.getElementById('select-team'), selCirc = document.getElementById('select-circuit');
+        if (selTeam) selTeam.value = state.selectedTeamId;
+        if (selCirc) selCirc.value = state.selectedCircuitId;
+      }
+      buildTrackSpline(); initCars('M', 'H'); resizeCanvas(); syncHubUI(); syncDualDeckControls(); updateHUD();
+    }
+
+    function onCircuitChanged() {
+      const sel = document.getElementById('select-circuit');
+      if (!sel) return;
+      state.selectedCircuitId = sel.value;
+      buildTrackSpline(); resizeCanvas(); syncHubUI(); renderScene(0.016);
+    }
+
+    function onTeamChanged() {
+      const sel = document.getElementById('select-team');
+      if (!sel) return;
+      state.selectedTeamId = sel.value;
+      if (state.gameMode === 'championship') { champState.teamId = state.selectedTeamId; saveChampionshipState(); }
+      initCars('M', 'H'); syncHubUI(); syncDualDeckControls(); updateHUD();
+    }
+
+    function syncHubUI() {
+      const team = getCurrentTeam(), circuit = getCurrentCircuit();
+      const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      const hb = document.getElementById('header-team-bar'); if (hb) hb.style.backgroundColor = team.color;
+      const modeTag = document.getElementById('hud-mode-tag');
+      if (modeTag) {
+        modeTag.textContent = state.gameMode === 'championship' ? `WM ${champState.roundIndex + 1}/5` : 'EINZEL';
+        modeTag.className = state.gameMode === 'championship' ? 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-slate-800 text-slate-300';
+      }
+      setText('hud-circuit-name', circuit.name); setText('hud-team-name', team.name);
+      setText('briefing-laps', `${circuit.laps} Rd.`);
+      setText('briefing-rain-prob', state.weatherMode === 'DRY_ONLY' ? 'Garantiert trocken' : state.weatherMode === 'DYNAMIC' ? 'Dynamisch (~18%)' : `Regen: ${Math.round(circuit.rainProb * 100)}%`);
+      setText('home-hero-circuit', circuit.name); setText('home-hero-gp', circuit.gpTitle);
+      setText('home-hero-team-name', team.name); setText('home-hero-drivers', `${team.d1.code} / ${team.d2.code}`);
+      setText('home-hero-mode-pill', state.gameMode === 'championship' ? 'Meisterschaft' : 'Einzelrennen');
+      setText('home-season-badge', state.gameMode === 'championship' ? `WM ${champState.roundIndex + 1}/5` : '2027 • EINZEL');
+      setText('home-champ-sub', `Lauf ${Math.min(5, champState.completedRaces + 1)}/5 • Getrennt`);
+      const dot = document.getElementById('home-hero-team-dot'); if (dot) dot.style.backgroundColor = team.color;
+      const stripe = document.getElementById('home-team-stripe'); if (stripe) stripe.style.backgroundColor = team.color;
+      const startBtn = document.getElementById('start-race-btn');
+      if (startBtn && state.phase === 'briefing') startBtn.textContent = state.gameMode === 'championship' ? (champState.completedRaces > 0 ? `SAISON FORTSETZEN (LAUF ${champState.roundIndex + 1}/5)` : 'MEISTERSCHAFT STARTEN') : 'RENNEN STARTEN';
+
+      setText('start-label-D1', `#${team.d1.num} ${team.d1.name.split(' ').pop()}`);
+      setText('start-label-D2', `#${team.d2.num} ${team.d2.name.split(' ').pop()}`);
+      setText('name-D1', `#${team.d1.num} ${team.d1.name}`);
+      setText('name-D2', `#${team.d2.num} ${team.d2.name}`);
+      setText('cam-btn-D1', `#${team.d1.num} ${team.d1.code}`);
+      setText('cam-btn-D2', `#${team.d2.num} ${team.d2.code}`);
+
+      const champBox = document.getElementById('champ-briefing-box');
+      if (champBox) {
+        champBox.classList.toggle('hidden', state.gameMode !== 'championship');
+        if (state.gameMode === 'championship') {
+          setText('champ-progress-label', `WM-Lauf ${Math.min(5, champState.completedRaces + 1)}/5 • Getrennt`);
+          const pills = document.getElementById('champ-calendar-pills');
+          if (pills) pills.innerHTML = CHAMPIONSHIP_CALENDAR.map((cid, idx) => `<span class="px-2 py-0.5 rounded font-bold ${idx < champState.completedRaces ? 'bg-emerald-500/25 text-emerald-300' : idx === champState.roundIndex ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${idx + 1}. ${CIRCUITS[cid].name.split('-')[0]}</span>`).join('');
+        }
+      }
+      renderHomeCards();
+    }
+
+    function openHubModal() {
+      state.speed = 0; updateSpeedButtons(); state.phase = 'briefing';
+      const btn = document.getElementById('start-race-btn'); if (btn) { btn.disabled = false; btn.classList.remove('opacity-70'); }
+      for (let i = 1; i <= 5; i++) document.getElementById('light-' + i)?.classList.remove('lit', 'go');
+      document.getElementById('finish-overlay')?.classList.add('hidden');
+      document.getElementById('start-overlay')?.classList.remove('hidden');
+      syncHubUI();
+    }
+
+    function openHubModalFromFinish() {
+      if (state.gameMode === 'championship') {
+        if (champState.completedRaces >= CHAMPIONSHIP_CALENDAR.length) resetChampionship();
+        state.selectedCircuitId = CHAMPIONSHIP_CALENDAR[Math.min(CHAMPIONSHIP_CALENDAR.length - 1, champState.roundIndex)];
+        const selCirc = document.getElementById('select-circuit'); if (selCirc) selCirc.value = state.selectedCircuitId;
+        buildTrackSpline(); resizeCanvas();
+      }
+      openHubModal();
+    }
+
+    function startRace() {
+      if (state.phase !== 'briefing') return;
+      state.phase = 'lights'; state.pointsAppliedForRace = false;
+      const btn = document.getElementById('start-race-btn');
+      if (btn) { btn.disabled = true; btn.textContent = 'STARTSEQUENZ LÄUFT...'; btn.classList.add('opacity-70'); }
+      const d1Tire = document.getElementById('start-tire-D1')?.value || 'M';
+      const d2Tire = document.getElementById('start-tire-D2')?.value || 'H';
+      initCars(d1Tire, d2Tire);
+      let lightIdx = 1;
+      const interval = setInterval(() => {
+        if (lightIdx <= 5) { document.getElementById('light-' + lightIdx)?.classList.add('lit'); playRadioBeep('info'); lightIdx++; }
+        else {
+          clearInterval(interval);
+          setTimeout(() => {
+            for (let i = 1; i <= 5; i++) { const el = document.getElementById('light-' + i); if (el) { el.classList.remove('lit'); el.classList.add('go'); } }
+            playRadioBeep('alert');
+            setTimeout(launchRace, 250);
+          }, 420);
+        }
+      }, 330);
+    }
+
+    function launchRace() {
+      document.getElementById('start-overlay')?.classList.add('hidden');
+      const circuit = getCurrentCircuit();
+      state.raceTime = 0; state.lap = 1; state.flag = 'GREEN'; state.drsEnabled = false; state.wetness = 0;
+      if (state.weatherMode === 'DRY_ONLY') { state.targetWetness = 0; state.weatherState = 'DRY'; }
+      else {
+        const ratio = state.weatherMode === 'DYNAMIC' ? (state.gameMode === 'championship' ? 0.12 : 0.18) : 0.45;
+        const startWet = Math.random() < circuit.rainProb * ratio;
+        state.targetWetness = startWet ? 38 : 0; state.weatherState = startWet ? 'LIGHT_RAIN' : 'DRY';
+      }
+      state.hadWetTrack = false; state.nextWeatherCheck = 55 + Math.random() * 35;
+      state.fastestLap = { code: null, time: Infinity }; state.sprayParticles = [];
+      state.phase = 'racing'; state.speed = 1; updateSpeedButtons(); syncDualDeckControls(); updateHUD();
+      showRadioBanner('Rennleitung', `Start in ${circuit.name} – freie Fahrt!`, 'alert');
+    }
+
+    function syncDualDeckControls() {
+      const tireStyles = {
+        S: 'border-2 border-red-500 bg-red-500/25 text-red-300',
+        M: 'border-2 border-amber-400 bg-amber-400/25 text-amber-300',
+        H: 'border-2 border-slate-200 bg-slate-200/20 text-white',
+        I: 'border-2 border-emerald-400 bg-emerald-500/25 text-emerald-300',
+        W: 'border-2 border-sky-400 bg-sky-500/25 text-sky-300'
+      };
+      const defaultTireText = { S: 'text-red-400', M: 'text-amber-300', H: 'text-slate-200', I: 'text-emerald-400', W: 'text-sky-400' };
+
+      ['D1', 'D2'].forEach(slot => {
+        const car = state.cars.find(c => c.slot === slot);
+        if (!car) return;
+        document.querySelectorAll(`.pace-btn[data-slot="${slot}"]`).forEach(btn => {
+          const active = parseInt(btn.dataset.pace, 10) === car.paceMode;
+          btn.className = active ? 'pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-slate-700 border border-slate-500 text-white' : 'pace-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400';
+        });
+        document.querySelectorAll(`.ers-btn[data-slot="${slot}"]`).forEach(btn => {
+          const idx = parseInt(btn.dataset.ers, 10), active = idx === car.ersMode;
+          btn.className = active && idx >= 2 ? 'ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-amber-500 border border-amber-300 text-slate-950' : active ? 'ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-slate-700 border border-slate-500 text-white' : 'ers-btn tap-btn py-1 rounded-lg text-[10px] font-extrabold bg-[#0b0f18] border border-slate-800 text-slate-400';
+        });
+        document.querySelectorAll(`.ntire-btn[data-slot="${slot}"]`).forEach(btn => {
+          const t = btn.dataset.ntire;
+          btn.className = t === car.nextTire ? `ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] ${tireStyles[t]}` : `ntire-btn tap-btn w-7 h-7 rounded-lg font-black text-[10px] border border-slate-700 bg-[#0b0f18] ${defaultTireText[t]}`;
+        });
+        const pitBtn = document.getElementById('pit-btn-' + slot);
+        if (pitBtn) {
+          if (car.inPit) { pitBtn.textContent = 'IN BOX'; pitBtn.className = 'tap-btn flex-1 h-7 rounded-lg bg-slate-700 text-amber-300 font-black text-[10px] uppercase'; }
+          else if (car.pitRequested) { pitBtn.textContent = `STOPP (${car.nextTire})`; pitBtn.className = 'tap-btn flex-1 h-7 rounded-lg bg-red-600 text-white font-black text-[10px] uppercase animate-pulse'; }
+          else { pitBtn.textContent = `BOX ${slot === 'D1' ? 'F1' : 'F2'}`; pitBtn.className = 'tap-btn flex-1 h-7 rounded-lg bg-amber-500 text-slate-950 font-black text-[10px] uppercase'; }
+        }
+      });
+    }
+
+    function setDriverPace(slot, idx) { const c = state.cars.find(x => x.slot === slot); if (c) { c.paceMode = idx; syncDualDeckControls(); } }
+    function setDriverErs(slot, idx) { const c = state.cars.find(x => x.slot === slot); if (c) { c.ersMode = idx; syncDualDeckControls(); } }
+    function setDriverNextTire(slot, tire) { const c = state.cars.find(x => x.slot === slot); if (c) { c.nextTire = tire; syncDualDeckControls(); updateHUD(); } }
+    function toggleDriverPitCall(slot) {
+      const c = state.cars.find(x => x.slot === slot);
+      if (!c || c.inPit || c.finished) return;
+      c.pitRequested = !c.pitRequested;
+      showRadioBanner(c.name, c.pitRequested ? `Boxenstopp bestätigt (${TIRE_SPECS[c.nextTire].name}).` : 'Boxenstopp abgebrochen.', c.pitRequested ? 'pit' : 'info');
+      syncDualDeckControls(); updateHUD();
+    }
+
+    function focusCarByCode(code) {
+      const car = state.cars.find(c => c.code === code);
+      if (!car) return;
+      state.cameraFocus = car.slot || 'ALL';
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        const active = b.dataset.cam === state.cameraFocus;
+        b.classList.toggle('bg-slate-700', active); b.classList.toggle('text-white', active); b.classList.toggle('text-slate-400', !active);
+      });
+    }
+
+    function showRadioBanner(sender, text, beepType = null) {
+      const sEl = document.getElementById('radio-sender'), tEl = document.getElementById('radio-text');
+      if (sEl) sEl.textContent = sender + ':'; if (tEl) tEl.textContent = text;
+      if (beepType) playRadioBeep(beepType);
+    }
+
+    function openChampionshipModal() { renderChampionshipModal(); document.getElementById('champ-modal')?.classList.remove('hidden'); }
+    function closeChampionshipModal() { document.getElementById('champ-modal')?.classList.add('hidden'); }
+
+    function switchWmTab(tab) {
+      state.wmTab = tab;
+      const dBtn = document.getElementById('wm-tab-drivers'), tBtn = document.getElementById('wm-tab-teams');
+      if (dBtn && tBtn) {
+        dBtn.className = tab === 'drivers' ? 'tap-btn py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950' : 'tap-btn py-1.5 rounded-lg text-xs font-black text-slate-400';
+        tBtn.className = tab === 'teams' ? 'tap-btn py-1.5 rounded-lg text-xs font-black bg-amber-500 text-slate-950' : 'tap-btn py-1.5 rounded-lg text-xs font-black text-slate-400';
+      }
+      renderChampionshipModal();
+    }
+
+    function renderChampionshipModal() {
+      const listEl = document.getElementById('wm-standings-list');
+      if (!listEl) return;
+      if (state.wmTab === 'drivers') {
+        const all = [];
+        TEAMS_DATA.forEach(t => [t.d1, t.d2].forEach(d => all.push({ code: d.code, name: d.name, team: t.name, teamId: t.id, color: t.color, pts: champState.driverPoints[d.code] || 0 })));
+        all.sort((a, b) => b.pts - a.pts);
+        listEl.innerHTML = all.map((d, i) => `<div class="px-4 py-2 flex items-center justify-between ${d.teamId === champState.teamId ? 'bg-amber-500/10 font-bold' : ''}"><div class="flex items-center gap-2.5"><span class="w-5 font-mono-num text-slate-400">${i + 1}</span><span class="w-1.5 h-4 rounded-full" style="background:${d.color}"></span><span class="text-white">${d.name}</span><span class="text-slate-500 text-[11px]">${d.team}</span></div><span class="font-mono-num font-black text-amber-300">${d.pts} Pkt</span></div>`).join('');
+      } else {
+        const ranked = TEAMS_DATA.map(t => ({ id: t.id, name: t.name, color: t.color, pts: champState.teamPoints[t.id] || 0 })).sort((a, b) => b.pts - a.pts);
+        listEl.innerHTML = ranked.map((t, i) => `<div class="px-4 py-2 flex items-center justify-between ${t.id === champState.teamId ? 'bg-amber-500/10 font-bold' : ''}"><div class="flex items-center gap-2.5"><span class="w-5 font-mono-num text-slate-400">${i + 1}</span><span class="w-3 h-3 rounded-full" style="background:${t.color}"></span><span class="text-white">${t.name}</span></div><span class="font-mono-num font-black text-amber-300">${t.pts} Pkt</span></div>`).join('');
+      }
+    }
+
+    function getTirePaceMultiplier(car, wetness) {
+      const spec = TIRE_SPECS[car.tire];
+      let mult = spec.grip;
+      mult -= car.tireWear > 30 ? (100 - car.tireWear) * 0.00024 : 0.0168 + (30 - car.tireWear) * 0.0011;
+      const tempDiff = Math.abs(car.tireTemp - spec.optTemp);
+      if (tempDiff > 12) mult -= (tempDiff - 12) * 0.00035;
+      if (spec.isDry && wetness > 18) mult -= Math.min(0.45, (wetness - 18) * 0.0085);
+      else if (car.tire === 'I') {
+        if (wetness < 18) mult -= Math.min(0.26, (18 - wetness) * 0.013);
+        else if (wetness > 68) mult -= Math.min(0.22, (wetness - 68) * 0.007);
+      } else if (car.tire === 'W' && wetness < 55) mult -= Math.min(0.30, (55 - wetness) * 0.0065);
+      return Math.max(0.52, mult);
+    }
+
+    function updateWeatherAndIncidents(dt) {
+      const totalLaps = getCurrentCircuit().laps, rainProb = getCurrentCircuit().rainProb;
+      if (state.weatherMode === 'DRY_ONLY') { state.targetWetness = 0; state.weatherState = 'DRY'; }
+      else if (state.raceTime >= state.nextWeatherCheck) {
+        state.nextWeatherCheck = state.raceTime + 58 + Math.random() * 38;
+        const roll = Math.random();
+        const chance = state.weatherMode === 'DYNAMIC' ? (state.gameMode === 'championship' ? rainProb * 0.30 : rainProb * 0.45) : rainProb * 0.92;
+        if (state.weatherState === 'DRY' && roll < chance && state.lap >= 5 && state.lap <= totalLaps - 8) { state.weatherState = 'CLOUDY'; showRadioBanner('Wetter-Radar', 'Regenfront in ca. 2 Runden erwartet.', 'alert'); }
+        else if (state.weatherState === 'CLOUDY') { if (roll < 0.72) { state.weatherState = 'LIGHT_RAIN'; state.targetWetness = 42; showRadioBanner('Wetter-Radar', 'Regen setzt ein – Intermediates (I) einplanen.', 'alert'); } else { state.weatherState = 'DRY'; state.targetWetness = 0; } }
+        else if (state.weatherState === 'LIGHT_RAIN') { if (roll < 0.25 && state.weatherMode === 'RAIN_RISK') { state.weatherState = 'HEAVY_RAIN'; state.targetWetness = 82; } else if (roll < 0.82) { state.weatherState = 'DRY'; state.targetWetness = 0; } }
+        else if (state.weatherState === 'HEAVY_RAIN') { state.weatherState = 'LIGHT_RAIN'; state.targetWetness = 36; }
+      }
+      const wetRate = state.targetWetness > state.wetness ? 1.2 : 0.95;
+      if (Math.abs(state.targetWetness - state.wetness) > 0.1) state.wetness = Math.max(0, Math.min(100, state.wetness + Math.sign(state.targetWetness - state.wetness) * wetRate * dt));
+      if (state.wetness >= 22) state.hadWetTrack = true;
+
+      if (state.flag === 'GREEN') {
+        if (state.lap > 4 && state.lap < totalLaps - 5 && Math.random() < (state.wetness > 22 ? 0.0016 : 0.0006) * dt) {
+          const isSC = Math.random() < 0.55;
+          state.flag = isSC ? 'SC' : 'VSC'; state.flagTimer = isSC ? 28 : 18; state.drsEnabled = false;
+          showRadioBanner('Rennleitung', isSC ? 'SAFETY-CAR-PHASE!' : 'VIRTUELLES SAFETY-CAR!', 'alert');
+        }
+      } else {
+        state.flagTimer -= dt;
+        if (state.flagTimer <= 0) { state.flag = 'GREEN'; showRadioBanner('Rennleitung', 'GRÜNE FLAGGE – Rennen freigegeben.', 'info'); }
+      }
+      state.drsEnabled = state.flag === 'GREEN' && state.lap >= 3 && state.wetness < 20;
+    }
+
+    function updateAIDriver(car, posIndex) {
+      const lapsLeft = getCurrentCircuit().laps - car.progress;
+      if (!car.pitRequested && car.progress > 2.0 && lapsLeft > 3.0) {
+        if (car.weatherSwitchCooldown <= 0 && car.stops < 4) {
+          if (state.wetness >= 68 && car.tire !== 'W') { car.nextTire = 'W'; car.pitRequested = true; car.weatherSwitchCooldown = 110; }
+          else if (state.wetness >= 32 && state.wetness < 64 && car.tire !== 'I') { car.nextTire = 'I'; car.pitRequested = true; car.weatherSwitchCooldown = 110; }
+          else if (state.wetness < 12 && !TIRE_SPECS[car.tire].isDry) { car.nextTire = lapsLeft < 18 ? 'S' : 'M'; car.pitRequested = true; car.weatherSwitchCooldown = 110; }
+        }
+        if (!car.pitRequested && car.pitCooldown <= 0 && car.stops < 3) {
+          const needsSecond = !state.hadWetTrack && car.usedDryCompounds.size < 2 && lapsLeft < 14;
+          if (car.tireWear < 22 || needsSecond) { car.nextTire = car.tire === 'S' ? 'M' : car.tire === 'M' ? 'H' : 'M'; car.pitRequested = true; }
+        }
+      }
+      car.ersMode = car.drsActive && car.ers > 35 ? 2 : car.ers < 25 ? 0 : 1;
+      car.paceMode = car.tireWear < 38 ? 0 : (posIndex > 0 && car.intervalAhead < 1.1 && car.tireWear > 65 ? 2 : 1);
+    }
+
+    function updateSimulation(dt) {
+      if (state.phase !== 'racing' || state.speed === 0) return;
+      const totalLaps = getCurrentCircuit().laps, simDt = dt * state.speed;
+      state.raceTime += simDt;
+      updateWeatherAndIncidents(simDt);
+
+      state.cars.sort((a, b) => {
+        if (a.finished && b.finished) return (a.finishTime + a.postRacePenalty) - (b.finishTime + b.postRacePenalty);
+        if (a.finished) return -1; if (b.finished) return 1;
+        return b.progress - a.progress;
+      });
+      const leader = state.cars[0];
+      state.lap = Math.min(totalLaps, Math.max(1, Math.floor(Math.max(0, leader.progress)) + 1));
+
+      for (let i = 0; i < state.cars.length; i++) {
+        const car = state.cars[i]; car.pos = i + 1;
+        if (car.finished) continue;
+        car.overtakeCooldown = Math.max(0, car.overtakeCooldown - simDt);
+        car.pitCooldown = Math.max(0, car.pitCooldown - simDt);
+        car.weatherSwitchCooldown = Math.max(0, car.weatherSwitchCooldown - simDt);
+        car.spinPenaltyTimer = Math.max(0, car.spinPenaltyTimer - simDt);
+
+        if (car.inPit) {
+          car.pitTimer += simDt; car.pitVisualRatio = Math.min(1, car.pitTimer / car.pitDuration);
+          car.progress = car.pitEntryProgress + 0.085 * car.pitVisualRatio;
+          if (car.pitTimer >= car.pitDuration) {
+            car.inPit = false; car.tire = car.nextTire;
+            if (TIRE_SPECS[car.tire].isDry) car.usedDryCompounds.add(car.tire);
+            car.tireWear = 100; car.tireTemp = TIRE_SPECS[car.tire].optTemp - 8;
+            car.stops += 1; car.pitRequested = false; car.pitCooldown = 85.0; car.laneOffset = 4.5;
+            if (car.isPlayer) { syncDualDeckControls(); showRadioBanner(car.name, `Stopp erledigt (${TIRE_SPECS[car.tire].name}).`, 'info'); }
+          }
+          continue;
+        }
+
+        if (!car.isPlayer) updateAIDriver(car, i);
+        const aheadCar = i > 0 ? state.cars[i - 1] : null;
+        const progressDiffAhead = aheadCar ? (aheadCar.progress - car.progress) : 999;
+        const gapSecondsAhead = progressDiffAhead * BASE_LAP_SECONDS;
+        car.gapToLeader = Math.max(0, (leader.progress - car.progress) * BASE_LAP_SECONDS);
+        car.intervalAhead = i === 0 ? 0 : Math.max(0.05, gapSecondsAhead);
+
+        const trackPt = getTrackPointAtProgress(car.progress);
+        const inDrs = isInDrsZone(car.progress);
+        car.drsActive = state.drsEnabled && aheadCar && !aheadCar.inPit && gapSecondsAhead < 1.0 && inDrs;
+
+        const paceSpec = PACE_MODES[car.paceMode], ersSpec = ERS_MODES[car.ersMode], tireMult = getTirePaceMultiplier(car, state.wetness);
+        const effectiveErs = (car.ers <= 2 && ersSpec.batteryDelta < 0) ? 0 : ersSpec.paceBonus;
+        let speedMult = car.carPerf * car.skillMult * tireMult * paceSpec.paceMult * (1 + effectiveErs + (Math.min(totalLaps, Math.max(0, car.progress)) / totalLaps) * 0.008);
+        if (car.drsActive) speedMult *= 1.016;
+
+        if (TIRE_SPECS[car.tire].isDry && state.wetness > 26 && state.flag === 'GREEN' && car.spinPenaltyTimer <= 0 && Math.random() < ((state.wetness - 26) * 0.00055) * simDt) {
+          car.spinPenaltyTimer = 4.5; car.laneOffset = Math.random() < 0.5 ? -8.5 : 8.5;
+        }
+        if (car.spinPenaltyTimer > 0) speedMult *= 0.42;
+
+        let dirtyAirHeat = 0;
+        if (aheadCar && !aheadCar.inPit && gapSecondsAhead < 1.2 && trackPt.isCorner && state.flag === 'GREEN') { speedMult *= 0.986; dirtyAirHeat = 4.2; }
+        if (state.flag === 'VSC') speedMult = 0.64;
+        else if (state.flag === 'SC') speedMult = i === 0 ? 0.56 : (gapSecondsAhead > 0.65 ? 0.68 : 0.55);
+
+        car.targetLaneOffset = 0;
+        if (aheadCar && !aheadCar.inPit && state.flag === 'GREEN' && progressDiffAhead < 0.011) {
+          const canOvertake = car.overtakeCooldown <= 0 && (inDrs || (tireMult - getTirePaceMultiplier(aheadCar, state.wetness)) > 0.025 || car.ersMode >= 2);
+          if (canOvertake && speedMult > 1.002) car.targetLaneOffset = aheadCar.laneOffset >= 0 ? -5.0 : 5.0;
+          else speedMult = Math.min(speedMult, (aheadCar.lastSpeedMult || 1.0) * 1.0004);
+        }
+        car.lastSpeedMult = speedMult;
+        car.laneOffset += (car.targetLaneOffset - car.laneOffset) * Math.min(1, simDt * 5);
+
+        const prevProgress = car.progress;
+        car.progress += (simDt / BASE_LAP_SECONDS) * speedMult;
+        if (aheadCar && !aheadCar.inPit && prevProgress <= aheadCar.progress && car.progress > aheadCar.progress) { car.overtakeCooldown = 9.0; aheadCar.overtakeCooldown = 7.5; }
+
+        const tireSpec = TIRE_SPECS[car.tire];
+        const mismatchWear = (!tireSpec.isDry && state.wetness < 16) ? 2.8 : (tireSpec.isDry && state.wetness > 25) ? 1.6 : 1.0;
+        car.tireWear = Math.max(4, car.tireWear - ((tireSpec.wearRate * paceSpec.wearMult * mismatchWear * (state.flag === 'GREEN' ? 1.0 : 0.35)) / BASE_LAP_SECONDS) * simDt);
+        car.tireTemp += ((tireSpec.optTemp + paceSpec.tempDelta + dirtyAirHeat - state.wetness * 0.16 + (!tireSpec.isDry && state.wetness < 16 ? 28 : 0)) - car.tireTemp) * 0.14 * simDt;
+        car.ers = Math.max(0, Math.min(100, car.ers + (ersSpec.batteryDelta / BASE_LAP_SECONDS) * simDt));
+        car.fuelDelta = Math.max(-2.5, Math.min(2.5, car.fuelDelta - (paceSpec.fuelDelta / BASE_LAP_SECONDS) * simDt));
+
+        const prevFrac = ((prevProgress % 1) + 1) % 1, currFrac = ((car.progress % 1) + 1) % 1;
+        if (car.pitRequested && prevFrac < 0.92 && currFrac >= 0.92 && car.progress > 0.5) {
+          car.inPit = true; car.pitTimer = 0; car.pitVisualRatio = 0; car.pitEntryProgress = car.progress;
+          const teammateInPit = state.cars.some(o => o.code !== car.code && o.team === car.team && o.inPit && o.pitTimer < 4.5);
+          car.pitDuration = ((state.flag === 'SC' || state.flag === 'VSC') ? 15.2 : PIT_LANE_LOSS) + (teammateInPit ? 3.5 : 0) + (Math.random() * 1.1 - 0.4);
+        }
+
+        const completedLaps = Math.floor(car.progress);
+        if (completedLaps >= car.currentLapCount && car.progress > 0.5) {
+          const lapDuration = state.raceTime - car.lapStartTime;
+          if (car.currentLapCount > 1 && lapDuration > 8) {
+            car.lastLapTime = lapDuration;
+            if (lapDuration < car.bestLapTime) car.bestLapTime = lapDuration;
+            if (lapDuration < state.fastestLap.time && state.flag === 'GREEN' && state.wetness < 15) state.fastestLap = { code: car.code, time: lapDuration };
+          }
+          car.lapStartTime = state.raceTime; car.currentLapCount = completedLaps + 1;
+          if (completedLaps >= totalLaps && !car.finished) {
+            car.finished = true;
+            car.finishTime = state.raceTime - (Math.max(0, car.progress - totalLaps) * BASE_LAP_SECONDS) / Math.max(0.5, speedMult);
+            if (!state.hadWetTrack && car.usedDryCompounds.size < 2) car.postRacePenalty = 30.0;
+          }
+        }
+      }
+
+      if (state.cars.every(c => c.finished) || (leader.finished && state.raceTime - leader.finishTime > 24)) finishRace();
+    }
+
+    function finishRace() {
+      if (state.phase === 'finished') return;
+      state.phase = 'finished'; state.speed = 0;
+      const totalLaps = getCurrentCircuit().laps, circuit = getCurrentCircuit();
+      const ranked = state.cars.map(c => ({ ...c, effectiveTime: (c.finished ? c.finishTime : state.raceTime + (totalLaps - c.progress) * BASE_LAP_SECONDS) + c.postRacePenalty })).sort((a, b) => a.effectiveTime - b.effectiveTime);
+      const leaderTime = ranked[0].effectiveTime;
+      ranked.forEach((c, i) => { c.finalPos = i + 1; c.gapSec = Math.max(0, c.effectiveTime - leaderTime); });
+
+      if (state.gameMode === 'championship' && !state.pointsAppliedForRace) {
+        state.pointsAppliedForRace = true;
+        ranked.forEach((c, i) => { const pts = F1_POINTS[i] || 0; champState.driverPoints[c.code] = (champState.driverPoints[c.code] || 0) + pts; champState.teamPoints[c.teamId] = (champState.teamPoints[c.teamId] || 0) + pts; });
+        if (state.fastestLap.code) {
+          const flCar = ranked.find(c => c.code === state.fastestLap.code && c.finalPos <= 10);
+          if (flCar) { champState.driverPoints[flCar.code] = (champState.driverPoints[flCar.code] || 0) + 1; champState.teamPoints[flCar.teamId] = (champState.teamPoints[flCar.teamId] || 0) + 1; }
+        }
+        champState.completedRaces = Math.min(CHAMPIONSHIP_CALENDAR.length, (champState.completedRaces || 0) + 1);
+        champState.roundIndex = Math.min(CHAMPIONSHIP_CALENDAR.length - 1, champState.completedRaces);
+        champState.history.push({ circuit: circuit.name, winner: ranked[0].name });
+        saveChampionshipState();
+      }
+
+      const titleEl = document.getElementById('finish-race-title'); if (titleEl) titleEl.textContent = `${circuit.gpTitle} (${circuit.name})`;
+      const actionsEl = document.getElementById('finish-actions');
+      if (actionsEl) {
+        actionsEl.innerHTML = state.gameMode === 'championship'
+          ? `<button type="button" onclick="openChampionshipModal()" class="tap-btn px-3 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black uppercase">WM</button><button type="button" onclick="openHubModalFromFinish()" class="tap-btn px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-black uppercase">${champState.completedRaces >= CHAMPIONSHIP_CALENDAR.length ? 'NEUE WM' : 'NÄCHSTES'}</button>`
+          : `<button type="button" onclick="openHubModalFromFinish()" class="tap-btn px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-black uppercase">NEUES RENNEN</button>`;
+      }
+      const podiumEl = document.getElementById('podium-summary'), listEl = document.getElementById('final-standings');
+      if (podiumEl) podiumEl.innerHTML = ranked.slice(0, 3).map((c, i) => `<div class="bg-[#161f30] border ${c.isPlayer ? 'border-red-500' : 'border-slate-700'} rounded-xl p-3 text-center"><div class="text-xs font-black text-amber-400">P${i + 1}</div><div class="text-sm font-extrabold text-white mt-0.5 truncate">${c.name}</div><div class="text-[11px] text-slate-400 truncate">${c.team}</div></div>`).join('');
+      if (listEl) listEl.innerHTML = ranked.map((c, i) => `<div class="px-4 py-2 flex items-center justify-between ${c.isPlayer ? 'bg-red-500/15 font-bold' : ''}"><div class="flex items-center gap-2.5 min-w-0"><span class="w-6 font-mono-num font-extrabold text-slate-400">P${i + 1}</span><span class="w-1.5 h-4 rounded-full" style="background:${c.color}"></span><span class="text-white truncate">${c.name}</span>${c.postRacePenalty > 0 ? '<span class="px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-black">+30 s</span>' : ''}</div><div class="flex items-center gap-4 font-mono-num"><span class="text-slate-300">${i === 0 ? 'SIEGER' : '+' + c.gapSec.toFixed(1).replace('.', ',') + ' s'}</span><span class="text-slate-400">${c.stops} Stopps</span></div></div>`).join('');
+      document.getElementById('finish-overlay')?.classList.remove('hidden');
+    }
+
+    const canvas = document.getElementById('trackCanvas');
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    let dpr = 1;
+
+    function resizeCanvas() {
+      if (!canvas) return;
+      const rect = document.getElementById('canvas-wrapper')?.getBoundingClientRect() || { width: window.innerWidth * 0.45, height: window.innerHeight * 0.8 };
+      const w = rect.width > 10 ? rect.width : 600, h = rect.height > 10 ? rect.height : 400;
+      dpr = Math.min(3, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+    }
+
+    function drawTrackSegment(startProg, endProg, strokeStyle, lineWidth) {
+      if (!ctx || !trackSamples.length) return;
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const pt = getTrackPointAtProgress(startProg + (endProg - startProg) * (i / 60));
+        if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth; ctx.lineCap = 'round'; ctx.stroke();
+    }
+
+    function renderScene(dt) {
+      if (!ctx || !canvas) return;
+      const w = canvas.width / dpr, h = canvas.height / dpr;
+      if (w <= 0 || h <= 0) return;
+
+      ctx.save(); ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#080b11'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.32)'; ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+      for (let gy = 0; gy < h; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+      const trackBounds = { minX: 65, maxX: 965, minY: 55, maxY: 585 };
+      const baseScale = Math.min((w - 36) / (trackBounds.maxX - trackBounds.minX), (h - 36) / (trackBounds.maxY - trackBounds.minY));
+      let zoom = baseScale, centerX = (trackBounds.minX + trackBounds.maxX) / 2, centerY = (trackBounds.minY + trackBounds.maxY) / 2;
+
+      if (state.cameraFocus === 'D1' || state.cameraFocus === 'D2') {
+        const fc = state.cars.find(c => c.slot === state.cameraFocus);
+        if (fc) { const fp = fc.inPit ? getPitPointAtRatio(fc.pitVisualRatio) : getTrackPointAtProgress(fc.progress); centerX = fp.x; centerY = fp.y; zoom = baseScale * 2.1; }
+      } else if (state.cameraFocus === 'BOTH') {
+        const pCars = state.cars.filter(c => c.isPlayer);
+        if (pCars.length) {
+          let sx = 0, sy = 0;
+          pCars.forEach(c => { const p = c.inPit ? getPitPointAtRatio(c.pitVisualRatio) : getTrackPointAtProgress(c.progress); sx += p.x; sy += p.y; });
+          centerX = sx / pCars.length; centerY = sy / pCars.length; zoom = baseScale * 1.45;
+        }
+      }
+
+      ctx.translate(w / 2, h / 2); ctx.scale(zoom, zoom); ctx.translate(-centerX, -centerY);
+
+      if (pitSamples.length > 1) {
+        ctx.beginPath(); pitSamples.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.stroke();
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      if (trackSamples.length > 0) {
+        ctx.beginPath(); trackSamples.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y))); ctx.closePath();
+        ctx.strokeStyle = '#3b485e'; ctx.lineWidth = 28; ctx.lineJoin = 'round'; ctx.stroke();
+        ctx.strokeStyle = state.wetness > 55 ? '#132742' : state.wetness > 20 ? '#162338' : '#1b2434'; ctx.lineWidth = 22; ctx.stroke();
+        if (state.wetness > 20) { ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(0.28, state.wetness * 0.0032)})`; ctx.lineWidth = 8; ctx.stroke(); }
+      }
+
+      getCurrentCircuit().drsZones.forEach(z => drawTrackSegment(z.start, z.end, (state.drsEnabled && state.flag === 'GREEN') ? '#10b981' : '#475569', 3.6));
+
+      const sf = getTrackPointAtProgress(0);
+      ctx.save(); ctx.translate(sf.x, sf.y); ctx.rotate(sf.angle);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-3, -12, 6, 24);
+      ctx.fillStyle = '#e10600'; ctx.fillRect(-3, -12, 3, 12); ctx.fillRect(0, 0, 3, 12);
+      ctx.restore();
+
+      if (state.wetness > 20 && state.phase === 'racing' && state.speed > 0) {
+        state.cars.forEach(c => { if (!c.inPit && Math.random() < 0.45) { const tp = getTrackPointAtProgress(c.progress); state.sprayParticles.push({ x: tp.x - Math.cos(tp.angle) * 9, y: tp.y - Math.sin(tp.angle) * 9, life: 0.35 }); } });
+      }
+      for (let i = state.sprayParticles.length - 1; i >= 0; i--) {
+        const sp = state.sprayParticles[i]; sp.life -= dt;
+        if (sp.life <= 0) { state.sprayParticles.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(186, 230, 253, ${sp.life * 1.1})`; ctx.beginPath(); ctx.arc(sp.x, sp.y, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      const sortedForDraw = [...state.cars].sort((a, b) => (a.isPlayer === b.isPlayer ? 0 : a.isPlayer ? 1 : -1));
+      sortedForDraw.forEach(car => {
+        let pos, angle = 0;
+        if (car.inPit) pos = getPitPointAtRatio(car.pitVisualRatio);
+        else { const tp = getTrackPointAtProgress(car.progress); pos = { x: tp.x - Math.sin(tp.angle) * car.laneOffset, y: tp.y + Math.cos(tp.angle) * car.laneOffset }; angle = tp.angle; }
+
+        if (car.isPlayer) {
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 13.5, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+        }
+        ctx.save(); ctx.translate(pos.x, pos.y); ctx.rotate(angle);
+        ctx.fillStyle = car.color; ctx.strokeStyle = '#080b11'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-8, -4.5, 16, 9, 2.5); else ctx.rect(-8, -4.5, 16, 9); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = TIRE_SPECS[car.tire].color; ctx.fillRect(2.4, -3.6, 3, 7.2);
+        ctx.restore();
+
+        if (car.isPlayer || zoom > baseScale * 1.35) {
+          ctx.fillStyle = car.isPlayer ? '#ffffff' : '#cbd5e1';
+          ctx.font = car.isPlayer ? '900 10px Inter, sans-serif' : '700 9px Inter, sans-serif';
+          ctx.textAlign = 'center'; ctx.fillText(car.code, pos.x, pos.y - 15);
+        }
+      });
+
+      ctx.restore();
+      if (state.wetness > 14) drawRainDrops(w, h, dt);
+    }
+
+    function drawRainDrops(w, h, dt) {
+      if (!ctx) return;
+      const count = Math.floor(state.wetness * 1.2);
+      while (state.rainDrops.length < count) state.rainDrops.push({ x: Math.random() * w, y: Math.random() * h, len: 7 + Math.random() * 8, spd: 380 + Math.random() * 200 });
+      if (state.rainDrops.length > count) state.rainDrops.length = count;
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)'; ctx.lineWidth = 1; ctx.beginPath();
+      state.rainDrops.forEach(d => { d.x -= d.spd * 0.25 * dt; d.y += d.spd * dt; if (d.y > h) { d.y = -12; d.x = Math.random() * w; } if (d.x < 0) d.x += w; ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 2.5, d.y + d.len); });
+      ctx.stroke();
+    }
+
+    function formatTimeMMSS(sec) { return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(Math.floor(sec % 60)).padStart(2, '0'); }
+    function formatLapTime(simSec) { const r = 80.5 + (simSec - 12.6) * 2.4; return `${Math.floor(r / 60)}:${(r % 60).toFixed(3).padStart(6, '0')}`; }
+
+    function updateHUD() {
+      const totalLaps = getCurrentCircuit().laps;
+      const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setText('hud-lap', `RD ${state.lap}/${totalLaps}`);
+      setText('hud-time', formatTimeMMSS(state.raceTime));
+
+      const flagEl = document.getElementById('flag-badge');
+      if (flagEl) {
+        if (state.flag === 'SC') { flagEl.textContent = 'SAFETY-CAR'; flagEl.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-amber-500 text-slate-950 animate-flag'; }
+        else if (state.flag === 'VSC') { flagEl.textContent = 'VIRTUELLES SC'; flagEl.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-300 border border-amber-400 animate-flag'; }
+        else { flagEl.textContent = 'GRÜNE FLAGGE'; flagEl.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'; }
+      }
+
+      const radarInfo = {
+        DRY: { icon: '☀️', label: 'Trocken', radar: 'Radar: Stabil trocken (5 Rd.)' },
+        CLOUDY: { icon: '⛅', label: 'Bewölkt', radar: 'Radar: Regenfront in ca. 2 Rd.' },
+        LIGHT_RAIN: { icon: '🌧️', label: 'Regen', radar: 'Radar: Intermediates (I) optimal' },
+        HEAVY_RAIN: { icon: '⛈️', label: 'Starkregen', radar: 'Radar: Full Wets (W) erforderlich' }
+      };
+      const wi = radarInfo[state.weatherState] || radarInfo.DRY;
+      setText('weather-icon', wi.icon); setText('weather-label', wi.label); setText('weather-radar', wi.radar);
+      setText('hud-wetness', Math.round(state.wetness) + '% Nässe');
+      setText('compact-weather-pill', `${wi.icon} ${Math.round(state.wetness)}%`);
+      setText('deck-weather-hint', `${wi.icon} ${Math.round(state.wetness)}%`);
+      const drsEl = document.getElementById('hud-drs');
+      if (drsEl) { drsEl.textContent = state.drsEnabled ? 'DRS AN' : 'DRS AUS'; drsEl.className = state.drsEnabled ? 'px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] font-extrabold shrink-0' : 'px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-extrabold shrink-0'; }
+
+      const flText = state.fastestLap.code ? `SR: ${state.fastestLap.code} ${formatLapTime(state.fastestLap.time)}` : 'SR: —';
+      setText('tower-fastest-lap', flText);
+
+      const listEl = document.getElementById('landscape-timing-list');
+      if (listEl && state.cars.length) {
+        listEl.innerHTML = state.cars.map(c => {
+          const spec = TIRE_SPECS[c.tire];
+          const gap = c.inPit ? '<span class="text-amber-400 font-bold">BOX</span>' : (c.pos === 1 ? 'FÜH.' : '+' + c.gapToLeader.toFixed(1).replace('.', ',') + ' s');
+          return `<div onclick="focusCarByCode('${c.code}')" class="px-2.5 py-1.5 flex items-center justify-between cursor-pointer hover:bg-slate-800/60 ${c.isPlayer ? 'bg-red-600/20 font-bold' : ''}"><div class="flex items-center gap-1.5 min-w-0"><span class="w-5 font-mono-num font-extrabold text-slate-400">P${c.pos}</span><span class="w-1 h-3.5 rounded-full shrink-0" style="background:${c.color}"></span><span class="text-white truncate">${c.code}</span></div><div class="flex items-center gap-2 font-mono-num text-[10px] shrink-0"><span class="text-slate-300 w-12 text-right">${gap}</span><span class="w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black" style="background:${spec.color};color:${spec.text}">${spec.short}</span><span class="text-slate-500 w-4 text-right">${c.stops}</span></div></div>`;
+        }).join('');
+      }
+
+      ['D1', 'D2'].forEach(slot => {
+        const car = state.cars.find(c => c.slot === slot);
+        if (!car) return;
+        const spec = TIRE_SPECS[car.tire];
+        setText('pos-' + slot, 'P' + car.pos);
+        setText('gap-' + slot, car.inPit ? 'BOX' : (car.pos === 1 ? 'FÜH.' : '+' + cGap(car.gapToLeader)));
+        setText('ers-' + slot, '⚡' + Math.round(car.ers) + '%');
+        const wEl = document.getElementById('wear-' + slot);
+        if (wEl) { wEl.textContent = Math.round(car.tireWear) + '%'; wEl.className = car.tireWear > 55 ? 'text-emerald-400 font-extrabold' : car.tireWear > 30 ? 'text-amber-400 font-extrabold' : 'text-red-400 font-extrabold'; }
+        const tb = document.getElementById('tire-badge-' + slot);
+        if (tb) { tb.textContent = spec.short; tb.style.backgroundColor = spec.color; tb.style.color = spec.text; }
+        setText('last-' + slot, 'Rd.: ' + (car.lastLapTime ? formatLapTime(car.lastLapTime) : '—'));
+
+        const advEl = document.getElementById('advice-' + slot);
+        if (advEl) {
+          if (state.wetness >= 62 && car.tire !== 'W') { advEl.textContent = '⚠️ Full Wets!'; advEl.className = 'text-sky-400 font-extrabold'; }
+          else if (state.wetness >= 22 && state.wetness < 62 && car.tire !== 'I') { advEl.textContent = '⚠️ Intermediates!'; advEl.className = 'text-emerald-400 font-extrabold'; }
+          else if (state.wetness < 16 && !spec.isDry) { advEl.textContent = '⚠️ Slicks!'; advEl.className = 'text-amber-400 font-extrabold'; }
+          else if (car.tireWear < 32) { advEl.textContent = '⚠️ Verschleiß!'; advEl.className = 'text-red-400 font-extrabold'; }
+          else { advEl.textContent = 'Im Fenster'; advEl.className = 'text-slate-400 font-semibold'; }
+        }
+
+        const estProg = car.progress - (((state.flag === 'SC' || state.flag === 'VSC') ? 15.2 : PIT_LANE_LOSS) / BASE_LAP_SECONDS);
+        let estPos = 1;
+        state.cars.forEach(o => { if (o.code !== car.code && o.progress > estProg) estPos++; });
+        setText('rejoin-' + slot, `Rückkehr: P${estPos}`);
+      });
+
+      function cGap(val) { return val.toFixed(1).replace('.', ',') + ' s'; }
+
+      const d1 = state.cars.find(c => c.slot === 'D1'), d2 = state.cars.find(c => c.slot === 'D2');
+      const dsWarn = document.getElementById('double-stack-warn');
+      if (dsWarn && d1 && d2) dsWarn.classList.toggle('hidden', !(d1.pitRequested && d2.pitRequested && Math.abs(d1.progress - d2.progress) * BASE_LAP_SECONDS < 4.0));
+
+      const ruleBadge = document.getElementById('compound-rule-badge');
+      if (ruleBadge && d1 && d2) {
+        if (state.hadWetTrack) { ruleBadge.textContent = 'Regenrennen'; ruleBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40'; }
+        else if (d1.usedDryCompounds.size >= 2 && d2.usedDryCompounds.size >= 2) { ruleBadge.textContent = '✓ Beide OK'; ruleBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'; }
+        else { ruleBadge.textContent = '2-Mischungen-Regel'; ruleBadge.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40'; }
+      }
+    }
+
+    function updateSpeedButtons() {
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        const active = parseInt(btn.dataset.speed, 10) === state.speed;
+        btn.classList.toggle('bg-red-600', active); btn.classList.toggle('text-white', active); btn.classList.toggle('text-slate-400', !active);
+      });
+    }
+
+    function gameLoop(now) {
+      const dt = Math.min(0.1, Math.max(0.001, (now - state.lastFrameTime) / 1000));
+      state.lastFrameTime = now;
+      if (state.phase === 'racing') { updateSimulation(dt); state.uiAccumulator += dt; if (state.uiAccumulator >= 0.15) { state.uiAccumulator = 0; updateHUD(); } }
+      renderScene(dt);
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      populateTeamSelect(); buildTrackSpline(); initCars('M', 'H'); resizeCanvas();
+      syncHubUI(); syncDualDeckControls(); updateHUD();
+
+      document.getElementById('start-race-btn')?.addEventListener('click', startRace);
+      document.querySelectorAll('.speed-btn').forEach(btn => btn.addEventListener('click', () => { if (state.phase !== 'racing') return; state.speed = parseInt(btn.dataset.speed, 10); updateSpeedButtons(); }));
+      document.querySelectorAll('.cam-btn').forEach(btn => btn.addEventListener('click', () => {
+        state.cameraFocus = btn.dataset.cam;
+        document.querySelectorAll('.cam-btn').forEach(b => { const active = b.dataset.cam === state.cameraFocus; b.classList.toggle('bg-slate-700', active); b.classList.toggle('text-white', active); b.classList.toggle('text-slate-400', !active); });
+      }));
+
+      window.addEventListener('resize', resizeCanvas);
+      state.lastFrameTime = performance.now();
+      renderScene(0.016);
+      requestAnimationFrame(gameLoop);
+    });
+  </script>
+</body>
+</html>
